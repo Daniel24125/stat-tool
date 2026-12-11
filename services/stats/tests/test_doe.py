@@ -330,3 +330,18 @@ def test_api_validation_errors_are_422_and_auth_is_required():
     bad = client.post("/v1/doe/generate", json={"design": "bbd", "factors": [{"name": "A", "low": 0, "high": 1}, {"name": "B", "low": 0, "high": 1}]}, headers=H)
     assert bad.status_code == 422 and "Box-Behnken" in bad.text
     assert client.post("/v1/doe/advise", json={"n_factors": 3}).status_code == 401
+
+
+def test_default_desirability_limits_do_not_saturate_below_the_true_optimum():
+    # the optimum lies between design points, so the model predicts more than any observed value
+    truth = lambda D: 50 + 3 * D[:, 0] - 2 * D[:, 1] + D[:, 2] - 4 * D[:, 0] ** 2 - 3 * D[:, 1] ** 2 - 2 * D[:, 2] ** 2
+    df = simulate("ccc", 6, truth, 0.05, seed=21)
+    r = analyze_doe(df, ["y"], list("ABC"))
+    out = optimise(models_of(r), [{"response": "y", "goal": "maximize"}], r["factors"], r["region"])
+    best = out["solutions"][0]
+    xs = -0.5 * np.linalg.solve(np.diag([-4.0, -3.0, -2.0]), np.array([3, -2, 1]))
+    assert best["coded"] == pytest.approx(xs, abs=0.12)
+    assert best["predictions"]["y"]["predicted"] > df["y"].max()  # better than anything actually run
+    # options are ordered best first
+    preds = [s["predictions"]["y"]["predicted"] for s in out["solutions"]]
+    assert preds == sorted(preds, reverse=True)

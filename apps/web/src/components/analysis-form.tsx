@@ -51,7 +51,9 @@ export function AnalysisForm({ projectId, datasetId, columns, outlierRuns, desig
   const all = columns.filter((c) => c.kind !== "empty").map((c) => c.name);
 
   // A dataset uploaded from a planned experiment knows its factors and responses and their exact levels.
-  const planned = design ? { f: design.factors.map((f) => f.name).filter((n) => numeric.includes(n)), r: design.responses.filter((n) => numeric.includes(n)) } : null;
+  // Factors with few levels (0, 5, 10) are profiled as categorical, but they are still numeric settings in a designed experiment.
+  const doeCols = columns.filter((c) => ["numeric", "categorical", "binary"].includes(c.kind)).map((c) => c.name);
+  const planned = design ? { f: design.factors.map((f) => f.name).filter((n) => doeCols.includes(n)), r: design.responses.filter((n) => numeric.includes(n)) } : null;
   const [type, setType] = useState<Type>(planned && planned.f.length >= 2 ? "DOE" : "COMPARE");
   const [doeResponses, setDoeResponses] = useState<string[]>(planned?.r ?? []);
   const [doeFactors, setDoeFactors] = useState<string[]>(planned?.f ?? []);
@@ -122,7 +124,7 @@ export function AnalysisForm({ projectId, datasetId, columns, outlierRuns, desig
             {design && <p className="rounded-[var(--radius-control)] bg-brand-50 px-3 py-2 text-xs text-brand-700">From the planned experiment “{design.name}”: factors and exact levels are filled in.</p>}
             <div>
               <Label>Factors (the settings you varied)</Label>
-              <Chips options={numeric.filter((c) => !doeResponses.includes(c))} value={doeFactors} onChange={setDoeFactors} />
+              <Chips options={doeCols.filter((c) => !doeResponses.includes(c))} value={doeFactors} onChange={setDoeFactors} />
             </div>
             <div>
               <Label>Responses (what you measured)</Label>

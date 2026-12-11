@@ -402,7 +402,7 @@ def analyse_response(name: str, y: np.ndarray, Xc: np.ndarray, factor_names: lis
         diag["outliers"] = [{"row": rows[i], "studentized": float(ext[i]), "cooks": float(cooks[i])} for i in range(n) if cut and abs(ext[i]) > cut]
         diag["max_cooks"] = float(cooks.max())
         # leverage is high by construction at axial and corner points, so influence only counts when the run is also unusual
-        diag["influential"] = [{"row": rows[i], "cooks": float(cooks[i]), "studentized": float(ext[i])} for i in range(n) if cooks[i] > 0.5 and abs(ext[i]) > 2]
+        diag["influential"] = [{"row": rows[i], "cooks": float(cooks[i]), "studentized": float(ext[i])} for i in range(n) if cooks[i] > 0.5 and abs(ext[i]) > 2.5]
         diag["high_leverage"] = [rows[i] for i in range(n) if h[i] > max(2 * p / n, 0.9) and h[i] < 1 - 1e-8][:10]
         diag["bp_p"] = None
         if dfe >= 5 and n >= 8 and p >= 2:
@@ -752,6 +752,21 @@ def optimise(models: dict[str, dict[str, Any]], goals: list[dict[str, Any]], fac
     pts = project(rng.uniform(lower, upper, size=(40000, k)))
     # include the corners/centre so tight optima on the boundary are found
     pts = np.vstack([pts, np.zeros((1, k))])
+    # Unless the user gives limits, scale desirability by what the model predicts is reachable in the region.
+    # Using the best *observed* value would score every setting above it as perfect and hide the real optimum.
+    goals_eff = []
+    for g in active:
+        m = models[g["response"]]
+        pred, _ = _predict(m, pts)
+        g = dict(g)
+        if g["goal"] == "maximize":
+            g.setdefault("high", float(pred.max()))
+            g.setdefault("low", min(m["y_range"][0], float(pred.min())))
+        elif g["goal"] == "minimize":
+            g.setdefault("low", float(pred.min()))
+            g.setdefault("high", max(m["y_range"][1], float(pred.max())))
+        goals_eff.append(g)
+    active = goals_eff
     D = overall(pts)
     if D.max() <= 0:
         return {"feasible": False, "solutions": [], "message": "No setting inside the tested region meets all goals at once. Widen the acceptable limits or drop a goal."}
