@@ -28,6 +28,14 @@ export function analyzeFile(bytes: Uint8Array, fileName: string, spec: { type: A
   return call<Record<string, unknown>>("/v1/analyze", { method: "POST", body: form });
 }
 
+/** Parse an upload once: returns its profile and the parsed table (Parquet bytes) to store. */
+export async function ingestFile(bytes: Uint8Array, fileName: string) {
+  const form = new FormData();
+  form.append("file", new Blob([bytes as BlobPart]), fileName);
+  const r = await call<{ profile: Profile; table: string }>("/v1/ingest", { method: "POST", body: form });
+  return { profile: r.profile, table: new Uint8Array(Buffer.from(r.table, "base64")) };
+}
+
 export function profileFile(bytes: Uint8Array, fileName: string) {
   const form = new FormData();
   form.append("file", new Blob([bytes as BlobPart]), fileName);

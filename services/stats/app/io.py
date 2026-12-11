@@ -19,6 +19,8 @@ def read_table(content: bytes, filename: str) -> pd.DataFrame:
     try:
         if name.endswith((".xlsx", ".xls")):
             df = pd.read_excel(io.BytesIO(content))
+        elif name.endswith(".parquet"):
+            df = pd.read_parquet(io.BytesIO(content))
         elif name.endswith((".csv", ".tsv", ".txt")):
             # sep=None lets the python engine sniff , ; \t |
             df = pd.read_csv(io.BytesIO(content), sep=None, engine="python")

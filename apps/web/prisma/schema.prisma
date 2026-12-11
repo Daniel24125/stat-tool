@@ -67,7 +67,6 @@ model Dataset {
   projectId   String
   name        String
   fileName    String
-  storageKey  String
   sizeBytes   Int
   sha256      String
   status      DatasetStatus @default(PROFILING)
@@ -75,6 +74,8 @@ model Dataset {
   nRows       Int?
   nCols       Int?
   profile     Json?
+  /// Parsed table (Parquet bytes). Omitted from queries by default; see lib/db.ts.
+  data        Bytes?
   createdById String
   createdAt   DateTime      @default(now())
   project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)

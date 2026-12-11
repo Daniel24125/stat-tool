@@ -10,7 +10,6 @@ import { db } from "@/lib/db";
 import { requireProjectRole } from "@/lib/permissions";
 import { runPipeline, stepsSchema } from "@/lib/pipelines";
 import { currentUser } from "@/lib/session";
-import { deleteObject } from "@/lib/storage";
 import { profileFile } from "@/lib/stats";
 import { BUILT_IN_TEMPLATES, bindTemplate, type TemplateStep } from "@/lib/templates";
 import type { Profile } from "@/lib/types";
@@ -44,9 +43,7 @@ export async function createProject(formData: FormData) {
 export async function deleteProject(projectId: string) {
   const user = await currentUser();
   await requireProjectRole(projectId, user.id, "OWNER");
-  const datasets = await db.dataset.findMany({ where: { projectId }, select: { storageKey: true } });
   await db.project.delete({ where: { id: projectId } });
-  await Promise.allSettled(datasets.map((d) => deleteObject(d.storageKey)));
   redirect("/dashboard");
 }
 
@@ -243,7 +240,6 @@ export async function createProjectWithSetup(formData: FormData): Promise<{ ok: 
 export async function deleteDataset(projectId: string, datasetId: string) {
   const user = await currentUser();
   await requireProjectRole(projectId, user.id, "EDITOR");
-  const ds = await db.dataset.delete({ where: { id: datasetId, projectId } });
-  await deleteObject(ds.storageKey).catch(() => {});
+  await db.dataset.delete({ where: { id: datasetId, projectId } });
   redirect(`/projects/${projectId}`);
 }

@@ -5,6 +5,10 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 export const db =
   globalForPrisma.prisma ??
-  new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
+  new PrismaClient({
+    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
+    // the parsed table can be megabytes: only load it where it is asked for (omit: { data: false })
+    omit: { dataset: { data: true } },
+  });
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;

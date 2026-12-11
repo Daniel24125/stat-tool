@@ -2,7 +2,6 @@ import "server-only";
 import { z } from "zod";
 import type { AnalysisType } from "@/generated/prisma/client";
 import { db } from "./db";
-import { getObject } from "./storage";
 import { analyzeFile, type AnalysisKind } from "./stats";
 
 const col = z.string().min(1).max(200);
@@ -55,8 +54,9 @@ export async function executeRun(runId: string, opts: { notify: boolean }) {
   const started = Date.now();
   const href = `/projects/${run.projectId}/runs/${run.id}`;
   try {
-    const bytes = await getObject(run.dataset.storageKey);
-    const results = await analyzeFile(bytes, run.dataset.fileName, {
+    const stored = await db.dataset.findUnique({ where: { id: run.datasetId }, omit: { data: false } });
+    if (!stored?.data) throw new Error("This dataset has no parsed data. Upload the file again.");
+    const results = await analyzeFile(stored.data, "data.parquet", {
       type: run.type.toLowerCase() as AnalysisKind,
       params: run.params,
       exclude_rows: run.excludeRows,

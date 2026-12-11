@@ -51,3 +51,32 @@ def test_profile_kinds_and_normality():
 def test_bad_file():
     r = client.post("/v1/profile", files={"file": ("d.pdf", b"x", "application/pdf")}, headers=HEADERS)
     assert r.status_code == 422
+
+
+def test_ingest_roundtrip_csv_and_xlsx():
+    import base64
+    import io
+
+    csv = make_csv()
+    original = pd.read_csv(io.BytesIO(csv))
+    xbuf = io.BytesIO()
+    original.to_excel(xbuf, index=False)
+    for name, content in (("d.csv", csv), ("d.xlsx", xbuf.getvalue())):
+        r = client.post("/v1/ingest", files={"file": (name, content, "application/octet-stream")}, headers=HEADERS)
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["profile"]["n_rows"] == len(original)
+        table = base64.b64decode(body["table"])
+        back = pd.read_parquet(io.BytesIO(table))
+        assert list(back.columns) == list(original.columns)
+        assert len(back) == len(original)
+        assert back["yield"].isna().sum() == 1
+        # the stored table works as analysis input
+        spec = '{"type": "correlation", "params": {"columns": ["yield", "skewed"]}, "exclude_rows": []}'
+        a = client.post("/v1/analyze", files={"file": ("data.parquet", table, "application/octet-stream")}, data={"spec": spec}, headers=HEADERS)
+        assert a.status_code == 200, a.text
+
+
+def test_ingest_bad_file():
+    r = client.post("/v1/ingest", files={"file": ("d.pdf", b"x", "application/pdf")}, headers=HEADERS)
+    assert r.status_code == 422

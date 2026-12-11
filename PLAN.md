@@ -9,7 +9,7 @@
 | Jobs | FastAPI runs analyses as background tasks, writes `AnalysisRun` results and a `Notification` row to Postgres |
 | Notifications | In-app bell + dashboard feed. Polls `/api/notifications` every ~10 s (SWR); no websockets (Vercel can't host them, and polling is enough for analysis-done events) |
 | Python host (free) | **Google Cloud Run** (recommended: scales to zero, 2M requests/mo free, up to 32 GB RAM). Alternative: **Hugging Face Spaces (Docker)**, 16 GB RAM free, sleeps after 48 h idle. Avoid Render free (512 MB, cold starts ~1 min) for PLS/RSM workloads |
-| File storage | Vercel Blob or S3 (uploaded CSV/XLSX, generated reports) |
+| File storage | None. Uploads are parsed once and the table is stored in Postgres (Parquet bytes); reports are generated on demand |
 | Stats API | FastAPI on Railway/Fly/Render; validates Auth0 access tokens |
 | Python libs | numpy, pandas, scipy, statsmodels, scikit-learn, pingouin, scikit-posthocs, pyDOE3, pyod, statsmodels.mixedlm, matplotlib (report figs), python-docx, weasyprint |
 
@@ -79,5 +79,4 @@ Config via `.env` (`.env.example` provided). Auth0 still required locally (callb
 
 ## Things you'll need to provide
 - Auth0 tenant: Regular Web App (callback/logout URLs) + an API (audience) for the stats service
-- Postgres URL, Blob/S3 credentials, Python host account
-- Free file storage for prod: Cloudflare R2 (10 GB free, S3 API) recommended
+- Postgres URL, Python host account

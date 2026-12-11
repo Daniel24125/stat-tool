@@ -6,7 +6,9 @@ the X-Internal-Key header; end users never talk to it directly.
 
 from __future__ import annotations
 
+import base64
 import hmac
+import io
 import logging
 import os
 import platform
@@ -136,6 +138,19 @@ async def _load(file: UploadFile):
 @app.post("/v1/profile", dependencies=[Depends(require_internal_key)])
 async def profile_endpoint(file: UploadFile = File(...)) -> dict:
     return profile(await _load(file))
+
+
+@app.post("/v1/ingest", dependencies=[Depends(require_internal_key)])
+async def ingest_endpoint(file: UploadFile = File(...)) -> dict:
+    """Parse an uploaded file once: return its profile and the parsed table as base64 Parquet.
+
+    The web app stores the table and sends it back to /v1/analyze as data.parquet,
+    so the original file never has to be kept.
+    """
+    df = await _load(file)
+    buf = io.BytesIO()
+    df.to_parquet(buf, index=False)
+    return {"profile": profile(df), "table": base64.b64encode(buf.getvalue()).decode("ascii")}
 
 
 class Spec(BaseModel):
