@@ -1,0 +1,20 @@
+# Render Blueprint for the stats service (FastAPI). The web app stays on Vercel.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: stattool-stats
+    runtime: docker
+    plan: free
+    # Region is fixed at creation; pick the one nearest your Vercel/Neon region
+    # (oregon, ohio, virginia, frankfurt, singapore).
+    region: oregon
+    # Builds services/stats/Dockerfile; only changes under this folder redeploy.
+    rootDir: services/stats
+    healthCheckPath: /health
+    # Deploy after the CI checks on the commit (stats tests) pass.
+    autoDeployTrigger: checksPass
+    envVars:
+      # Set in the Render dashboard when the Blueprint is created; must match
+      # INTERNAL_API_KEY on Vercel.
+      - key: INTERNAL_API_KEY
+        sync: false

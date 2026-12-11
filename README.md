@@ -64,5 +64,5 @@ cd services/stats && python -m venv .venv && .venv/Scripts/pip install -r requir
 
 ## Production
 - **Web**: Vercel, root `apps/web`. Set the env vars from `.env.example`; `DATABASE_URL` = Neon pooled URL; run `npx prisma migrate deploy` against Neon on release.
-- **Stats**: Google Cloud Run from `services/stats/Dockerfile` (listens on `$PORT`). Set `INTERNAL_API_KEY`; point `STATS_API_URL` at the Cloud Run URL.
+- **Stats**: Render free web service, defined in `render.yaml` (Docker build of `services/stats`, listens on `$PORT`). In Render: New → Blueprint → this repo, and enter `INTERNAL_API_KEY` when prompted. On Vercel, set the same `INTERNAL_API_KEY` and point `STATS_API_URL` at the `https://….onrender.com` URL. The free instance (512 MB, 0.1 CPU) sleeps after 15 minutes idle, so the first request afterwards takes about a minute. It redeploys after CI passes on commits that touch `services/stats`.
 - **Files**: Cloudflare R2 (`S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com`, `S3_REGION=auto`).
