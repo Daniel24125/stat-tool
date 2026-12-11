@@ -28,3 +28,13 @@ def test_power_endpoint_and_validation():
     assert ok.status_code == 200 and ok.json()["n"] == 64
     bad = client.post("/v1/power", headers=H, json={"test": "two-sample", "effect": 0.5})
     assert bad.status_code == 422
+
+
+def test_report_docx_and_pdf():
+    runs = [{"type": "compare", "name": "Yield by batch", "results": {"summary": "One-way ANOVA: F(2, 27) = 4.10, p = 0.03.", "data_info": {"n_used": 30},
+             "trail": [{"check": "Normality", "result": "ok", "consequence": "groups were compared with one-way ANOVA", "ok": True}]}}]
+    d = client.post("/v1/report", headers=H, json={"title": "T", "runs": runs, "format": "docx"})
+    assert d.status_code == 200 and d.content[:2] == b"PK"
+    p = client.post("/v1/report", headers=H, json={"title": "T", "runs": runs, "format": "pdf"})
+    assert p.status_code == 200 and p.content[:4] == b"%PDF"
+    assert client.post("/v1/report", headers=H, json={"title": "T", "runs": []}).status_code == 422

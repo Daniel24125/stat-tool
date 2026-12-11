@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { RefreshWhilePending } from "@/components/refresh-while-pending";
 import { CompareResult, type CompareResults } from "@/components/results/compare-result";
 import { CorrelationResult, type CorrelationResults } from "@/components/results/correlation-result";
@@ -38,6 +38,15 @@ export default async function RunPage({ params }: { params: Promise<{ projectId:
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <h1 className="text-3xl">{run.name}</h1>
           <RunStatusBadge status={run.status} />
+          {run.status === "DONE" && (
+            <span className="ml-auto flex gap-2 text-sm">
+              {(["docx", "pdf"] as const).map((f) => (
+                <a key={f} href={`/api/projects/${projectId}/runs/${run.id}/report?format=${f}`} className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1 hover:bg-slate-50">
+                  <Download className="h-3.5 w-3.5" /> {f.toUpperCase()}
+                </a>
+              ))}
+            </span>
+          )}
         </div>
         <p className="mt-1 text-xs text-slate-500">
           {typeLabel[run.type]} · by {run.createdBy.name ?? run.createdBy.email} · {run.createdAt.toLocaleString()}

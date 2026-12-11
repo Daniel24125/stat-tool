@@ -16,7 +16,7 @@ from importlib.metadata import PackageNotFoundError, version
 
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, Response, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError
 
@@ -34,6 +34,7 @@ from .outliers import detect
 from .power import run_power
 from .profiling import profile
 from .regression import regression
+from .report import build_model, to_docx, to_pdf
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
@@ -77,6 +78,24 @@ def meta_citations() -> dict:
 @app.post("/v1/meta/methods", dependencies=[Depends(require_internal_key)])
 def meta_methods(body: MethodsIn) -> dict:
     return methods_paragraph(body.runs, body.alpha)
+
+
+class ReportIn(BaseModel):
+    title: str = Field(max_length=200)
+    project: str = Field(default="", max_length=200)
+    format: Literal["docx", "pdf"] = "docx"
+    runs: list[dict[str, Any]] = Field(min_length=1, max_length=50)
+    alpha: float = Field(default=0.05, gt=0, lt=1)
+
+
+_MIME = {"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "pdf": "application/pdf"}
+
+
+@app.post("/v1/report", dependencies=[Depends(require_internal_key)])
+def report(body: ReportIn) -> Response:
+    model = build_model(body.title, body.project, body.runs, body.alpha)
+    data = to_docx(model) if body.format == "docx" else to_pdf(model)
+    return Response(content=data, media_type=_MIME[body.format])
 
 
 class PowerIn(BaseModel):

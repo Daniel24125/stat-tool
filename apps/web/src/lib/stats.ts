@@ -53,3 +53,12 @@ export type PowerResult = {
   replicates?: number; effect_sd?: number; runs?: number; error_df?: number; note?: string; design?: string; detectable_effect?: number | null;
 };
 export type CitationsResult = { app_version: string; libraries: { key: string; name: string; cite: string; apa: string; bibtex: string; version: string | null }[] };
+
+export async function buildReport(body: unknown): Promise<ArrayBuffer> {
+  const res = await fetch(`${base()}/v1/report`, {
+    method: "POST", body: JSON.stringify(body), cache: "no-store",
+    headers: { "Content-Type": "application/json", "X-Internal-Key": process.env.INTERNAL_API_KEY ?? "" },
+  });
+  if (!res.ok) throw new Error(`Report failed (${res.status})`);
+  return res.arrayBuffer();
+}
