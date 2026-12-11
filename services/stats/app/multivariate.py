@@ -17,6 +17,9 @@ import pandas as pd
 from scipy import stats
 from scipy.cluster.hierarchy import dendrogram, fcluster, linkage
 from sklearn.cluster import KMeans
+import contextlib
+import warnings
+
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.metrics import adjusted_rand_score, confusion_matrix, silhouette_score
 from sklearn.model_selection import KFold, StratifiedKFold
@@ -155,6 +158,13 @@ def pca(df: pd.DataFrame, columns: list[str], scaling: str = "auto", n_component
 
 # ---------------------------------------------------------------- PLS / PLS-DA
 
+@contextlib.contextmanager
+def warnings_off():
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        yield
+
+
 def _vip(model: PLSRegression) -> np.ndarray:
     t, w, q = model.x_scores_, model.x_weights_, model.y_loadings_
     p, a = w.shape
@@ -212,11 +222,42 @@ def pls(df: pd.DataFrame, predictors: list[str], responses: list[str] | None = N
 
     max_a = int(min(MAX_COMPONENTS, len(predictors), n - n // folds - 1))
     tss = ((Y - Y.mean(axis=0)) ** 2).sum()
+    if tss == 0:
+        raise AnalysisError("The response has the same value in every row, so there is nothing for PLS to explain. Choose a response that varies.")
+    # With few or orthogonal predictors (typical of designed experiments) later components can be
+    # numerically empty: the algorithm divides by zero. Probe and cap the number of components.
+    Xp, _, _ = scale(X, "autoscale")
+    Yp0 = (Y - Y.mean(axis=0)) / np.where(Y.std(axis=0, ddof=1) == 0, 1, Y.std(axis=0, ddof=1))
+    usable = 0
+    for k in range(1, max_a + 1):
+        try:
+            with np.errstate(all="ignore"), warnings_off():
+                m = PLSRegression(n_components=k, scale=False).fit(Xp, Yp0)
+            ok = np.isfinite(m.x_scores_).all() and np.isfinite(m.y_loadings_).all() and np.isfinite(m.x_weights_).all()
+        except (ValueError, np.linalg.LinAlgError, FloatingPointError):
+            ok = False
+        if not ok:
+            break
+        usable = k
+    if usable < max_a:
+        warnings.append(f"Only {usable} PLS component(s) could be estimated: the predictors are orthogonal or too few for more "
+                        f"(common with designed experiments). For a designed experiment use the DoE analysis, which fits a proper model with effects and ANOVA.")
+    max_a = usable
+    if max_a < 1:
+        raise AnalysisError("PLS could not extract any component. The predictors may be constant or perfectly collinear with each other; check the X columns, or use DoE analysis for designed experiments.")
     q2_cum, press_prev = [], tss
     preds = {}
     chosen = None
     for a in range(1, max_a + 1):
-        pr = _cv_predict(X, Y, a, splitter, split_groups)
+        try:
+            with warnings_off():
+                pr = _cv_predict(X, Y, a, splitter, split_groups)
+        except (ValueError, np.linalg.LinAlgError):
+            if a == 1:
+                raise AnalysisError("Cross-validation failed: some training folds have no usable variation in X or Y. Use more rows or fewer, less redundant predictors.")
+            max_a = a - 1
+            warnings.append(f"Cross-validation could not estimate component {a}; the model is limited to {a - 1}.")
+            break
         press = ((Y - pr) ** 2).sum()
         q2_cum.append(1 - press / tss)
         preds[a] = pr
@@ -249,13 +290,19 @@ def pls(df: pd.DataFrame, predictors: list[str], responses: list[str] | None = N
     perm_q2 = []
     for _ in range(permutations):
         Yp = Y[rng.permutation(n)]
-        pr = _cv_predict(X, Yp, a, splitter, split_groups if not da else Yp.argmax(axis=1))
-        perm_q2.append(1 - ((Yp - pr) ** 2).sum() / ((Yp - Yp.mean(axis=0)) ** 2).sum())
-    perm_p = (1 + sum(v >= q2 for v in perm_q2)) / (permutations + 1)
+        try:
+            with warnings_off():
+                pr = _cv_predict(X, Yp, a, splitter, split_groups if not da else Yp.argmax(axis=1))
+        except (ValueError, np.linalg.LinAlgError):
+            continue
+        v = 1 - ((Yp - pr) ** 2).sum() / ((Yp - Yp.mean(axis=0)) ** 2).sum()
+        if np.isfinite(v):
+            perm_q2.append(float(v))
+    perm_p = (1 + sum(v >= q2 for v in perm_q2)) / (len(perm_q2) + 1)
 
     out: dict[str, Any] = {"type": "pls", "mode": "pls-da" if da else "pls", "predictors": predictors, "responses": responses, "class_column": class_column,
                            "data_info": info, "n_components": a, "r2x": r2x, "r2y": r2y, "q2": q2, "q2_by_component": q2_cum,
-                           "permutation": {"n": permutations, "p": perm_p, "q2_values": perm_q2},
+                           "permutation": {"n": len(perm_q2), "p": perm_p, "q2_values": perm_q2},
                            "vip": sorted([{"variable": v, "vip": s} for v, s in zip(predictors, vip)], key=lambda d: -d["vip"]),
                            "scores": {"rows": [int(i) for i in data.index], "t1": model.x_scores_[:, 0], "t2": model.x_scores_[:, 1] if a > 1 else None,
                                       "color": data[class_column].tolist() if da else Y[:, 0].tolist()}}

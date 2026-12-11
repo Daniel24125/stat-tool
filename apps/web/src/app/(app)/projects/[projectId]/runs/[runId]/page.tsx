@@ -10,6 +10,7 @@ import { ClusterResult, type ClusterResults } from "@/components/results/cluster
 import { DoeResult, type DoeResults } from "@/components/results/doe-result";
 import { PcaResult, type PcaResults } from "@/components/results/pca-result";
 import { PlsResult, type PlsResults } from "@/components/results/pls-result";
+import { MethodsBox } from "@/components/methods-box";
 import { RunStatusBadge, typeLabel } from "@/components/run-meta";
 import { Card, CardBody } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -62,6 +63,7 @@ export default async function RunPage({ params }: { params: Promise<{ projectId:
         <OutlierResult r={results as OutlierResults} projectId={projectId} runId={run.id} canEdit={hasRole(membership.role, "EDITOR")}
           saved={run.exclusions} confirmed={run.exclusionsConfirmed} />
       )}
+      {run.status === "DONE" && run.type !== "OUTLIERS" && <MethodsBox type={run.type} results={results} />}
     </div>
   );
 }

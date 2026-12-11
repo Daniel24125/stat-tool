@@ -36,9 +36,9 @@ NAMES = {
     "full": "Full factorial (2-level)",
     "frac": "Fractional factorial (2-level)",
     "pb": "Plackett-Burman",
-    "ccc": "Central composite, circumscribed",
+    "ccc": "Central composite, rotatable (circumscribed)",
     "ccf": "Central composite, face-centred",
-    "cci": "Central composite, inscribed",
+    "cci": "Central composite, rotatable (inscribed)",
     "bbd": "Box-Behnken",
     "dopt": "D-optimal (custom)",
 }
@@ -346,8 +346,10 @@ def advise(n_factors: int, goal: str = "unsure", budget: int | None = None, n_re
     def rsm_options() -> list[dict[str, Any]]:
         out: list[dict[str, Any] | None] = []
         if k <= MAX_RSM_FACTORS:
+            ctr = max(cen, 4 if k <= 3 else 5)
             if can_exceed_range:
-                out.append(_option("ccc", k, max(cen, 4 if k <= 3 else 5), "quadratic", "", "Rotatable: equal prediction precision at equal distance from the centre. Axial points go beyond your low/high.", variant="rotatable", budget=budget))
+                out.append(_option("ccc", k, ctr, "quadratic", "", "Rotatable: equal prediction precision at equal distance from the centre. Axial points go beyond your low/high.", variant="rotatable", budget=budget))
+            out.append(_option("cci", k, ctr, "quadratic", "", "Rotatable with every run inside your low/high: the factorial points are pulled in so the axial points land on your limits.", variant="rotatable, inscribed", budget=budget))
             out.append(_option("ccf", k, max(cen, 3), "quadratic", "", "Axial points sit on the faces of the cube, so no factor goes beyond its limits.", variant="face-centred", budget=budget))
             if k >= 3:
                 out.append(_option("bbd", k, cen, "quadratic", "", "Fewer runs than a central composite for 3-4 factors and no extreme corner points.", budget=budget))
@@ -361,7 +363,7 @@ def advise(n_factors: int, goal: str = "unsure", budget: int | None = None, n_re
 
     # --- D-optimal fallback for awkward budgets
     if goal in ("optimization", "unsure") and 2 <= k <= MAX_RSM_FACTORS:
-        std_rsm = [o for o in opts if o["key"] in ("ccc", "ccf", "bbd")]
+        std_rsm = [o for o in opts if o["key"] in ("ccc", "cci", "ccf", "bbd")]
         if budget is not None and (not std_rsm or not any(o["runs"] <= budget for o in std_rsm)) and budget >= base_p:
             d = _option("dopt", k, 0, "quadratic", "", f"Custom {budget}-run design built to fit your budget; less symmetric than a standard design.", n_runs=budget)
             if d:
@@ -386,16 +388,18 @@ def advise(n_factors: int, goal: str = "unsure", budget: int | None = None, n_re
             smallest = min(cand, key=lambda o: o["runs"])
             warn.append(f"No screening design fits {budget} runs; the smallest is {smallest['name']} with {smallest['runs']}. Consider fewer factors or a bigger budget.")
     if goal == "optimization":
-        usable = [o for o in opts if o["key"] in ("ccc", "ccf", "bbd", "dopt") and fits(o)]
+        usable = [o for o in opts if o["key"] in ("ccc", "cci", "ccf", "bbd", "dopt") and fits(o)]
         if usable:
             std = [o for o in usable if o["key"] != "dopt"]
             pool = std or usable
             def rank_key(o: dict[str, Any]) -> tuple:
-                pref = {"ccc": 0, "ccf": 1, "bbd": 2, "dopt": 3}[o["key"]]
+                pref = {"ccc": 0, "cci": 0.5, "ccf": 1, "bbd": 2, "dopt": 3}[o["key"]]
                 if k in (3, 4) and o["key"] == "bbd":
                     pref = -1  # fewer runs than a central composite
                 if not can_exceed_range and o["key"] == "ccc":
                     pref = 9
+                if not can_exceed_range and o["key"] == "cci":
+                    pref = 0  # keeps rotatability inside the limits
                 return (pref, o["runs"])
             rec = min(pool, key=rank_key)
             why.append(f"{rec['name']} ({rec['runs']} runs) fits a quadratic model of {k} factors with {rec['residual_df']} residual degrees of freedom.")

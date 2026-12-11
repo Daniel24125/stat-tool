@@ -42,6 +42,11 @@ services/stats   FastAPI statistics service (pandas, SciPy, …)
 - Verified against Montgomery's 2^4 filtration example (all 15 effects, Lenth PSE 2.625) and the two-factor CCD example (coefficients and stationary point 80.21 at (0.389, 0.306)).
 - Not included: definitive screening designs (they need conference matrices that pyDOE3 does not provide) and blocking.
 
+## Phase 6 status (power, citations; reports pending)
+- **Power & sample size** (`/power`): solve for n, power or detectable effect for two-sample / paired / one-sample t-tests, one-way ANOVA, multiple regression (overall F) and correlation, plus replication needed for a 2-level factorial. Power curve and effect-size conventions. Checked against Cohen's published tables (d = 0.5 gives 64 per group; f = 0.25 with 3 groups gives 159 total).
+- **Citing page** (`/citations`): live library versions with APA and BibTeX for each; **methods paragraph** on every finished run, built from the decisions that analysis recorded.
+- Not yet: PDF/DOCX report export, saved power calculations, power for DoE effects other than a 2-level factorial.
+
 ## Run with Docker Compose
 1. In Auth0, create a **Regular Web Application**:
    - Allowed Callback URLs: `http://localhost:3000/auth/callback`

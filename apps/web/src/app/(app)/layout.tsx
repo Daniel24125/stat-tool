@@ -7,7 +7,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await currentUser();
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-rule bg-paper/90 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-rule bg-paper/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-6">
           <Link href="/dashboard" className="flex items-baseline gap-0.5 font-serif text-xl tracking-tight text-ink">
             Stat<span className="text-brand-600">Tool</span>
@@ -15,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <nav className="flex gap-1 text-sm">
             <NavLink href="/dashboard">Projects</NavLink>
             <NavLink href="/templates">Templates</NavLink>
+            <NavLink href="/power">Power</NavLink>
             <NavLink href="/citations">Citing</NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-3">

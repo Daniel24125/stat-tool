@@ -7,8 +7,11 @@ the X-Internal-Key header; end users never talk to it directly.
 from __future__ import annotations
 
 import hmac
+import logging
 import os
 import platform
+
+import numpy as np
 from importlib.metadata import PackageNotFoundError, version
 
 from typing import Any, Literal
@@ -17,14 +20,18 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadF
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError
 
+log = logging.getLogger("stats")
+
 from .common import AnalysisError
 from .compare import compare
 from .correlation import correlation
 from .doe_analysis import analyze_doe, optimise
 from .doe_designs import advise, generate
 from .io import DataReadError, read_table
+from .methods import citations, methods_paragraph
 from .multivariate import cluster, pca, pls
 from .outliers import detect
+from .power import run_power
 from .profiling import profile
 from .regression import regression
 
@@ -55,6 +62,46 @@ def versions() -> dict:
         except PackageNotFoundError:
             pass
     return {"python": platform.python_version(), "libraries": libs}
+
+
+class MethodsIn(BaseModel):
+    runs: list[dict[str, Any]] = Field(max_length=200)
+    alpha: float = Field(default=0.05, gt=0, lt=1)
+
+
+@app.get("/v1/meta/citations", dependencies=[Depends(require_internal_key)])
+def meta_citations() -> dict:
+    return citations()
+
+
+@app.post("/v1/meta/methods", dependencies=[Depends(require_internal_key)])
+def meta_methods(body: MethodsIn) -> dict:
+    return methods_paragraph(body.runs, body.alpha)
+
+
+class PowerIn(BaseModel):
+    test: Literal["two-sample", "paired", "one-sample", "anova", "regression", "correlation", "doe"]
+    n: float | None = Field(default=None, gt=1, le=1_000_000)
+    power: float | None = None
+    effect: float | None = None
+    alpha: float = 0.05
+    alternative: Literal["two-sided", "larger", "smaller"] = "two-sided"
+    k: int | None = Field(default=None, ge=2, le=50)
+    predictors: int | None = Field(default=None, ge=1, le=100)
+    factors: int | None = Field(default=None, ge=2, le=10)
+    centres: int = Field(default=0, ge=0, le=12)
+    sigma: float | None = Field(default=None, gt=0)
+
+
+@app.post("/v1/power", dependencies=[Depends(require_internal_key)])
+async def power_endpoint(body: PowerIn) -> dict:
+    spec = {k: v for k, v in body.model_dump().items() if v is not None}
+    try:
+        return await run_in_threadpool(run_power, spec)
+    except AnalysisError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except (ValueError, ArithmeticError) as exc:
+        raise HTTPException(422, f"Power could not be computed for these inputs ({exc}).") from exc
 
 
 async def _load(file: UploadFile):
@@ -103,6 +150,12 @@ async def analyze(file: UploadFile = File(...), spec: str = Form(...)) -> dict:
         return await run_in_threadpool(ANALYSES[s.type], df, s.params, s.exclude_rows)
     except AnalysisError as exc:
         raise HTTPException(422, str(exc)) from exc
+    except (ValueError, ArithmeticError, np.linalg.LinAlgError, KeyError, IndexError) as exc:
+        # numerical failure inside a fitting routine: report it as a data problem, not a crash
+        log.exception("analysis %s failed", s.type)
+        raise HTTPException(422, f"The {s.type.upper()} analysis could not be computed on this data ({type(exc).__name__}: {exc}). "
+                                 "This usually means too few rows, a constant or perfectly collinear column, or a design too small for the model. "
+                                 "Check the selected columns and the number of complete rows.") from exc
 
 
 # ---------------------------------------------------------------- design of experiments

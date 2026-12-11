@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { adviseDesign, previewDesign, saveDesign } from "@/app/design-actions";
 import { DesignFacts, DesignTable } from "@/components/design-table";
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Input, Label } from "@/components/ui";
-import { designCsv, downloadText, slug } from "@/lib/design-csv";
+import { downloadRunSheet, slug } from "@/lib/design-csv";
 import type { Advice, DesignOption, GeneratedDesign } from "@/lib/doe-types";
 import { cn } from "@/lib/utils";
 
@@ -324,7 +324,7 @@ export function DesignWizard({ projectId }: { projectId: string }) {
           {preview.notes.map((n) => <p key={n} className="mt-3 text-sm text-slate-600">{n}</p>)}
           <div className="mt-6 flex flex-wrap gap-2">
             <Button onClick={save} disabled={saving || respList.length === 0}>{saving ? "Saving…" : "Save experiment"}</Button>
-            <Button variant="secondary" onClick={() => downloadText(`${slug(name || chosen?.name || "design")}.csv`, designCsv(preview, respList.length ? respList : ["Response"]))}><Download className="h-4 w-4" /> Download run sheet</Button>
+            <Button variant="secondary" onClick={() => downloadRunSheet(`${slug(name || chosen?.name || "design")}.xlsx`, preview, respList.length ? respList : ["Response"])}><Download className="h-4 w-4" /> Download run sheet</Button>
           </div>
         </section>
       )}

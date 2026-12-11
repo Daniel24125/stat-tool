@@ -41,3 +41,15 @@ function postJson<T>(path: string, body: unknown) {
 export const doeAdvise = (body: unknown) => postJson<Record<string, unknown>>("/v1/doe/advise", body);
 export const doeGenerate = (body: unknown) => postJson<Record<string, unknown>>("/v1/doe/generate", body);
 export const doeOptimize = (body: unknown) => postJson<Record<string, unknown>>("/v1/doe/optimize", body);
+
+export const powerCalc = (body: unknown) => postJson<PowerResult>("/v1/power", body);
+export const getCitations = () => call<CitationsResult>("/v1/meta/citations", { method: "GET" });
+export const getMethods = (runs: { type: string; results: unknown }[]) => postJson<{ paragraph: string; libraries: string[] }>("/v1/meta/methods", { runs });
+
+export type PowerResult = {
+  test: string; solved: "n" | "power" | "effect"; n: number; n_total: number; n_label: string; power: number; effect: number; effect_name: string;
+  alpha: number; alternative: string; curve: { n: number; power: number }[]; curve_effect: number;
+  conventions: Record<string, Record<string, number>>;
+  replicates?: number; effect_sd?: number; runs?: number; error_df?: number; note?: string; design?: string; detectable_effect?: number | null;
+};
+export type CitationsResult = { app_version: string; libraries: { key: string; name: string; cite: string; apa: string; bibtex: string; version: string | null }[] };
