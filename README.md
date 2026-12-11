@@ -67,6 +67,12 @@ Stats service tests:
 cd services/stats && python -m venv .venv && .venv/Scripts/pip install -r requirements-dev.txt && .venv/Scripts/pytest
 ```
 
+E2E smoke tests (Playwright; Auth0 needs a real tenant so they cover public pages and the auth gate):
+```bash
+cd apps/web && npx playwright install chromium && E2E_BASE_URL=http://localhost:3000 npm run test:e2e
+```
+CI (`.github/workflows/ci.yml`) runs the stats tests, the web typecheck and the E2E smoke tests on every PR.
+
 ## Production
 - **Web**: Vercel, root `apps/web`. Set the env vars from `.env.example`; `DATABASE_URL` = Neon pooled URL; run `npx prisma migrate deploy` against Neon on release.
 - **Stats**: Google Cloud Run from `services/stats/Dockerfile` (listens on `$PORT`). Set `INTERNAL_API_KEY`; point `STATS_API_URL` at the Cloud Run URL.
