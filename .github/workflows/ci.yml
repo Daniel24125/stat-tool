@@ -48,4 +48,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx prisma generate
       - run: npm run build
+      # The citations page reads library versions from the stats service, so start it for the smoke tests.
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: services/stats/requirements.txt }
+      - name: Start stats service
+        working-directory: services/stats
+        run: |
+          pip install -r requirements.txt
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/stats.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8000/health && exit 0; sleep 1; done
+          cat /tmp/stats.log; exit 1
       - run: npm run test:e2e
