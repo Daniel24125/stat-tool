@@ -12,15 +12,25 @@ type Type = "OUTLIERS" | "COMPARE" | "REGRESSION" | "CORRELATION" | "PCA" | "PLS
 export type PlannedDesign = { id: string; name: string; factors: { name: string; low: number; high: number }[]; responses: string[] };
 type OutlierRun = { id: string; name: string; count: number };
 
-const TABS: { key: Type; label: string; help: string }[] = [
-  { key: "OUTLIERS", label: "Outliers", help: "Runs several detection methods, picks the most suitable for your data and shows how much they agree. You confirm which rows to exclude." },
-  { key: "COMPARE", label: "Compare groups", help: "Checks normality, equal variances and design balance, then chooses the test (t-test, ANOVA, Welch, Kruskal-Wallis, RM-ANOVA, Friedman, 2–3-way ANOVA) and post hoc comparisons." },
-  { key: "REGRESSION", label: "Regression", help: "Linear, logistic, Poisson/negative binomial or mixed model, chosen from the response type, with diagnostics." },
-  { key: "CORRELATION", label: "Correlation", help: "Pearson or Spearman chosen from normality, with confidence intervals and Holm-adjusted p-values." },
-  { key: "PCA", label: "PCA", help: "Principal component analysis: checks whether the variables share structure (Bartlett, KMO), picks the number of components, and flags atypical samples (Hotelling's T², Q residuals)." },
-  { key: "PLS", label: "PLS / PLS-DA", help: "Predicts numeric responses (PLS) or classes (PLS-DA) from many correlated variables. Components chosen by cross-validation; a permutation test and overfitting checks give a trust verdict. VIP scores rank variable importance." },
-  { key: "DOE", label: "Experiment (DoE)", help: "Analyses a designed experiment: picks main effects, interactions or a quadratic model the design can support, tests for curvature and lack of fit, and gives a green, amber or red verdict on whether to trust the model. Quadratic models also give the best settings." },
-  { key: "CLUSTER", label: "Clustering", help: "Tries k-means and Ward hierarchical clustering for 2–10 clusters and picks the best by silhouette width, telling you whether real cluster structure exists." },
+type Tab = { key: Type; label: string; blurb: string; help: string };
+
+// Grouped by the question the user is asking, so the picker stays scannable as methods are added.
+const GROUPS: { label: string; keys: Type[] }[] = [
+  { label: "Clean up", keys: ["OUTLIERS"] },
+  { label: "Explore", keys: ["CORRELATION", "PCA", "CLUSTER"] },
+  { label: "Test and model", keys: ["COMPARE", "REGRESSION", "PLS"] },
+  { label: "Experiments", keys: ["DOE"] },
+];
+
+const TABS: Tab[] = [
+  { key: "OUTLIERS", label: "Outliers", blurb: "Find unusual rows", help: "Runs several detection methods, picks the most suitable for your data and shows how much they agree. You confirm which rows to exclude." },
+  { key: "COMPARE", label: "Compare groups", blurb: "Do groups differ?", help: "Checks normality, equal variances and design balance, then chooses the test (t-test, ANOVA, Welch, Kruskal-Wallis, RM-ANOVA, Friedman, 2–3-way ANOVA) and post hoc comparisons." },
+  { key: "REGRESSION", label: "Regression", blurb: "What predicts a response?", help: "Linear, logistic, Poisson/negative binomial or mixed model, chosen from the response type, with diagnostics." },
+  { key: "CORRELATION", label: "Correlation", blurb: "Which variables move together?", help: "Pearson or Spearman chosen from normality, with confidence intervals and Holm-adjusted p-values." },
+  { key: "PCA", label: "PCA", blurb: "See the main patterns", help: "Principal component analysis: checks whether the variables share structure (Bartlett, KMO), picks the number of components, and flags atypical samples (Hotelling's T², Q residuals)." },
+  { key: "PLS", label: "PLS / PLS-DA", blurb: "Predict from many variables", help: "Predicts numeric responses (PLS) or classes (PLS-DA) from many correlated variables. Components chosen by cross-validation; a permutation test and overfitting checks give a trust verdict. VIP scores rank variable importance." },
+  { key: "DOE", label: "Experiment (DoE)", blurb: "Analyse a designed experiment", help: "Analyses a designed experiment: picks main effects, interactions or a quadratic model the design can support, tests for curvature and lack of fit, and gives a green, amber or red verdict on whether to trust the model. Quadratic models also give the best settings." },
+  { key: "CLUSTER", label: "Clustering", blurb: "Find natural groups", help: "Tries k-means and Ward hierarchical clustering for 2–10 clusters and picks the best by silhouette width, telling you whether real cluster structure exists." },
 ];
 
 export function Chips({ options, value, onChange, max }: { options: string[]; value: string[]; onChange: (v: string[]) => void; max?: number }) {
@@ -107,18 +117,54 @@ export function AnalysisForm({ projectId, datasetId, columns, outlierRuns, desig
 
   const tab = TABS.find((t) => t.key === type)!;
   return (
-    <div>
-      <div className="flex flex-wrap gap-x-1 border-b border-slate-200">
-        {TABS.map((t) => (
-          <button key={t.key} onClick={() => setType(t.key)}
-            className={cn("-mb-px border-b-2 px-3 py-2 text-sm", type === t.key ? "border-brand-600 font-medium text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800")}>
-            {t.label}
-          </button>
-        ))}
+    <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
+      {/* Small screens: one native select, grouped like the rail. */}
+      <div className="border-b border-rule/70 p-4 lg:hidden">
+        <Label htmlFor="analysis-type">Analysis type</Label>
+        <Select id="analysis-type" className="w-full" value={type} onChange={(e) => setType(e.target.value as Type)}>
+          {GROUPS.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.keys.map((k) => <option key={k} value={k}>{TABS.find((t) => t.key === k)!.label}</option>)}
+            </optgroup>
+          ))}
+        </Select>
       </div>
-      <p className="mt-3 text-sm text-slate-500">{tab.help}</p>
 
-      <div className="mt-4 space-y-4">
+      <nav aria-label="Analysis type" className="hidden border-r border-rule/70 bg-slate-50/60 px-2 py-3 lg:block">
+        {GROUPS.map((g) => (
+          <div key={g.label} className="mb-3 last:mb-0">
+            <p className="px-3 pb-1 text-xs font-medium text-slate-400">{g.label}</p>
+            <ul>
+              {g.keys.map((k) => {
+                const t = TABS.find((x) => x.key === k)!;
+                const on = type === k;
+                return (
+                  <li key={k}>
+                    <button
+                      type="button"
+                      onClick={() => setType(k)}
+                      aria-current={on ? "true" : undefined}
+                      className={cn(
+                        "block w-full rounded-[var(--radius-control)] border-l-2 px-3 py-1.5 text-left",
+                        on ? "border-brand-600 bg-brand-50" : "border-transparent hover:bg-ink/5",
+                      )}
+                    >
+                      <span className={cn("block text-sm", on ? "font-medium text-brand-700" : "text-slate-800")}>{t.label}</span>
+                      <span className={cn("block text-xs", on ? "text-brand-700/80" : "text-slate-500")}>{t.blurb}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      <div className="min-w-0 p-5 lg:p-6">
+      <h3 className="font-serif text-xl text-ink">{tab.label}</h3>
+      <p className="mt-1 max-w-prose text-sm text-slate-500">{tab.help}</p>
+
+      <div className="mt-5 max-w-xl space-y-4">
         {type === "DOE" && (
           <>
             {design && <p className="rounded-[var(--radius-control)] bg-brand-50 px-3 py-2 text-xs text-brand-700">From the planned experiment “{design.name}”: factors and exact levels are filled in.</p>}
@@ -251,6 +297,7 @@ export function AnalysisForm({ projectId, datasetId, columns, outlierRuns, desig
           </div>
         )}
         <Button onClick={submit} disabled={pending}>{pending ? "Starting…" : "Run analysis"}</Button>
+      </div>
       </div>
     </div>
   );

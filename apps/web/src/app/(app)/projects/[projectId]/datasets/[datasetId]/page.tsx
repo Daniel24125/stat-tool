@@ -56,38 +56,37 @@ export default async function DatasetPage({ params }: { params: Promise<{ projec
 
       {dataset.status === "READY" && profile ? (
         <>
-        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="mt-6 space-y-6">
           {canEdit ? (
-            <Card>
+            <Card className="overflow-hidden">
               <CardHeader><CardTitle>New analysis</CardTitle></CardHeader>
-              <CardBody><AnalysisForm projectId={projectId} datasetId={datasetId} columns={profile.columns} outlierRuns={outlierRuns} design={planned} /></CardBody>
+              <AnalysisForm projectId={projectId} datasetId={datasetId} columns={profile.columns} outlierRuns={outlierRuns} design={planned} />
             </Card>
           ) : (
             <Card><CardBody className="text-sm text-slate-600">You have view access to this project. Ask an owner to make you an editor to run analyses.</CardBody></Card>
           )}
-          <div className="space-y-6">
-            <Card>
-              <CardHeader><CardTitle>Analyses ({dataset.runs.length})</CardTitle></CardHeader>
-              <ul className="divide-y divide-slate-100">
-                {dataset.runs.length === 0 && <li className="px-5 py-4 text-sm text-slate-500">No analyses yet.</li>}
-                {dataset.runs.map((r) => (
-                  <li key={r.id}>
-                    <Link href={`/projects/${projectId}/runs/${r.id}`} className="block px-5 py-3 hover:bg-slate-50">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-medium text-slate-800">{r.name}</span>
-                        <RunStatusBadge status={r.status} />
-                      </div>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-                        <Badge>{typeLabel[r.type]}</Badge>
-                        {r.excludeRows.length > 0 && <span>{r.excludeRows.length} rows excluded</span>}
-                        <span className="ml-auto">{r.createdAt.toLocaleString()}</span>
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </div>
+          <Card>
+            <CardHeader><CardTitle>Analyses ({dataset.runs.length})</CardTitle></CardHeader>
+            <ul className="divide-y divide-slate-100">
+              {dataset.runs.length === 0 && <li className="px-5 py-4 text-sm text-slate-500">No analyses yet. Pick a method above to run the first one.</li>}
+              {dataset.runs.map((r) => (
+                <li key={r.id}>
+                  <Link
+                    href={`/projects/${projectId}/runs/${r.id}`}
+                    className="grid items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-slate-50 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]"
+                  >
+                    <span className="truncate text-sm font-medium text-slate-800">{r.name}</span>
+                    <span className="flex items-center gap-2 text-xs text-slate-500">
+                      <Badge>{typeLabel[r.type]}</Badge>
+                      {r.excludeRows.length > 0 && <span>{r.excludeRows.length} rows excluded</span>}
+                    </span>
+                    <span className="text-xs text-slate-500 sm:w-44 sm:text-right">{r.createdAt.toLocaleString()}</span>
+                    <span className="sm:w-16 sm:text-right"><RunStatusBadge status={r.status} /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
         </div>
         <h2 className="mt-12 font-serif text-2xl">Data profile</h2>
         <p className="mb-4 mt-1 text-sm text-slate-500">How each column was read, with distributions and data-quality notes.</p>
