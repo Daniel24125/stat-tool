@@ -33,3 +33,32 @@ def test_power_roundtrip():
 def test_doe_replication():
     r = run_power({"test": "doe", "factors": 3, "effect": 2.0, "power": 0.9})
     assert r["replicates"] >= 2 and r["power"] >= 0.9
+
+
+def test_correlation_one_sided_keeps_sign():
+    larger = run_power({"test": "correlation", "n": 50, "effect": 0.3, "alternative": "larger"})["power"]
+    smaller = run_power({"test": "correlation", "n": 50, "effect": 0.3, "alternative": "smaller"})["power"]
+    assert larger > 0.6 and smaller < 0.01
+    mirrored = run_power({"test": "correlation", "n": 50, "effect": -0.3, "alternative": "smaller"})["power"]
+    assert abs(mirrored - larger) < 1e-9
+
+
+def test_correlation_one_sided_wrong_direction_rejected():
+    import pytest
+    from app.common import AnalysisError
+    with pytest.raises(AnalysisError):
+        run_power({"test": "correlation", "effect": 0.3, "power": 0.8, "alternative": "smaller"})
+
+
+def test_correlation_smaller_solves_negative_effect():
+    r = run_power({"test": "correlation", "n": 84, "power": 0.8, "alternative": "smaller"})
+    assert -0.3 < r["effect"] < 0
+
+
+def test_doe_centre_points_add_no_effect_precision():
+    base = run_power({"test": "doe", "factors": 3, "effect": 1.0, "power": 0.9})
+    # centre points add pure-error df but sit at coded 0, so they must not stand in for factorial replicates
+    # (counting them in the effect SE once cut this to 1 replicate)
+    with_centres = run_power({"test": "doe", "factors": 3, "effect": 1.0, "power": 0.9, "centres": 40})
+    assert with_centres["replicates"] == base["replicates"] == 6
+    assert with_centres["runs"] == 6 * 8 + 40

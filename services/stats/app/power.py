@@ -146,8 +146,9 @@ def _corr_power(r: float, n: float, alpha: float, alternative: str) -> float:
     if alternative == "two-sided":
         c = stats.norm.ppf(1 - alpha / 2)
         return float(stats.norm.sf(c - abs(z)) + stats.norm.cdf(-c - abs(z)))
+    # one-sided: keep the sign, so an r in the opposite direction to the alternative has low power
     c = stats.norm.ppf(1 - alpha)
-    return float(stats.norm.sf(c - abs(z)))
+    return float(stats.norm.sf(c - z) if alternative == "larger" else stats.norm.cdf(-c - z))
 
 
 def correlation(n: float | None, power: float | None, effect: float | None, alpha: float, alternative: str) -> dict:
@@ -159,17 +160,20 @@ def correlation(n: float | None, power: float | None, effect: float | None, alph
     if solve == "power":
         power = _corr_power(effect, n, alpha, alternative)
     elif solve == "n":
+        if (alternative == "larger" and effect < 0) or (alternative == "smaller" and effect > 0):
+            raise AnalysisError(f"A one-sided '{alternative}' test cannot detect an r of {effect}; flip the sign of r or the alternative.")
         c = stats.norm.ppf(1 - (alpha / 2 if alternative == "two-sided" else alpha)) + stats.norm.ppf(power)
         n = max(4, math.ceil((c / math.atanh(abs(effect))) ** 2 + 3))
         while _corr_power(effect, n, alpha, alternative) < power:
             n += 1
         power = _corr_power(effect, n, alpha, alternative)
     else:
-        effect = float(brentq(lambda r: _corr_power(r, n, alpha, alternative) - power, 1e-9, 1 - 1e-9))
+        lo, hi = (-(1 - 1e-9), -1e-9) if alternative == "smaller" else (1e-9, 1 - 1e-9)
+        effect = float(brentq(lambda r: _corr_power(r, n, alpha, alternative) - power, lo, hi))
     ref = effect if effect else 0.3
     ns = sorted({max(5, int(x)) for x in np.linspace(max(5, (n or 40) * 0.25), (n or 40) * 2.5, 24)})
     return {"solved": solve, "n": n, "n_total": n, "n_label": "pairs", "power": power, "effect": effect, "effect_name": "Pearson r", "alpha": alpha,
-            "alternative": alternative, "curve": _curve(lambda m: _corr_power(abs(ref), m, alpha, alternative), ns), "curve_effect": ref,
+            "alternative": alternative, "curve": _curve(lambda m: _corr_power(ref, m, alpha, alternative), ns), "curve_effect": ref,
             "conventions": CONVENTIONS["correlation"]}
 
 
@@ -192,7 +196,8 @@ def doe_runs(n_factors: int, effect_sd: float, sigma: float | None, alpha: float
         df_err = base * (reps - 1) + max(n_centre - 1, 0)
         if df_err < 1:
             continue
-        se = 2 / math.sqrt(runs)  # SE of an effect in sigma units
+        # SE of an effect in sigma units; centre points sit at coded 0, so only factorial runs count
+        se = 2 / math.sqrt(base * reps)
         ncp = effect_sd / se
         crit = stats.t.ppf(1 - alpha / 2, df_err)
         pw = float(stats.nct.sf(crit, df_err, ncp) + stats.nct.cdf(-crit, df_err, ncp))
