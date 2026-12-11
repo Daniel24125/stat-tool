@@ -74,6 +74,6 @@ cd apps/web && npx playwright install chromium && E2E_BASE_URL=http://localhost:
 CI (`.github/workflows/ci.yml`) runs the stats tests, the web typecheck and the E2E smoke tests on every PR.
 
 ## Production
-- **Web**: Vercel, root `apps/web`. Set the env vars from `.env.example`; `DATABASE_URL` = Neon pooled URL; run `npx prisma migrate deploy` against Neon on release.
+- **Web**: Vercel, root `apps/web`. Set the env vars from `.env.example`. The Vercel Neon integration sets `DATABASE_URL` (pooled, used by the app) and `DATABASE_URL_UNPOOLED` (direct, used by migrations). Production deploys run `prisma migrate deploy` automatically via the `vercel-build` script (preview deploys skip it); leave the Vercel Build Command at its default so that script is used.
 - **Stats**: Google Cloud Run from `services/stats/Dockerfile` (listens on `$PORT`). Set `INTERNAL_API_KEY`; point `STATS_API_URL` at the Cloud Run URL.
 - **Files**: none. Uploads are parsed and the table is stored in Neon (uploads are limited to 4 MB by Vercel's request size cap).
