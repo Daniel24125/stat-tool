@@ -1,7 +1,8 @@
 import "server-only";
 import type { Profile } from "./types";
 
-const base = () => process.env.STATS_API_URL ?? "http://localhost:8000";
+// Strip trailing slashes so "https://x.onrender.com/" doesn't produce "//v1/..." (a 404).
+const base = () => (process.env.STATS_API_URL ?? "http://localhost:8000").trim().replace(/\/+$/, "");
 
 async function call<T>(path: string, init: RequestInit): Promise<T> {
   const res = await fetch(`${base()}${path}`, {

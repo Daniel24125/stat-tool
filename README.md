@@ -75,5 +75,5 @@ CI (`.github/workflows/ci.yml`) runs the stats tests, the web typecheck and the 
 
 ## Production
 - **Web**: Vercel, root `apps/web`. Set the env vars from `.env.example`. The Vercel Neon integration sets `DATABASE_URL` (pooled, used by the app) and `DATABASE_URL_UNPOOLED` (direct, used by migrations). Production deploys run `prisma migrate deploy` automatically via the `vercel-build` script (preview deploys skip it); leave the Vercel Build Command at its default so that script is used.
-- **Stats**: Google Cloud Run from `services/stats/Dockerfile` (listens on `$PORT`). Set `INTERNAL_API_KEY`; point `STATS_API_URL` at the Cloud Run URL.
+- **Stats**: Render free web service, defined in `render.yaml` (Docker build of `services/stats`, listens on `$PORT`). In Render: New → Blueprint → this repo, and enter `INTERNAL_API_KEY` when prompted. On Vercel, set the same `INTERNAL_API_KEY` and point `STATS_API_URL` at the `https://….onrender.com` URL. The free instance (512 MB, 0.1 CPU) sleeps after 15 minutes idle, so the first request afterwards takes about a minute. It redeploys after CI passes on commits that touch `services/stats`.
 - **Files**: none. Uploads are parsed and the table is stored in Neon (uploads are limited to 4 MB by Vercel's request size cap).
