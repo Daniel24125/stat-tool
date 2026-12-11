@@ -34,6 +34,14 @@ services/stats   FastAPI statistics service (pandas, SciPy, …)
 - Significance steps take several responses and run one comparison each; outlier steps can exclude their suggested rows from every later step (recorded on the run)
 - Runs check the dataset has every column first, execute in the background, show a live step timeline with one-line summaries, and notify members when done
 
+## Phase 5 status (design of experiments)
+- **Design advisor**: from the goal (screening / optimisation / not sure), number of factors, run budget and whether factors can go past their range, recommends a design and lists runs, model terms, residual and pure-error degrees of freedom, resolution and detectable effect size for every option. Centre points are trimmed to fit a tight budget.
+- **Designs**: full factorial, regular fractional factorial (resolution III-V, with alias table), Plackett-Burman, central composite (rotatable, face-centred, inscribed), Box-Behnken and D-optimal (coordinate exchange) for budgets standard designs do not fit. Randomised run order from a seed; CSV run sheet.
+- **Analysis**: effects, Lenth's method and half-normal plot for unreplicated designs, quadratic response-surface models, ANOVA, lack of fit, curvature test, R² / adjusted / predicted R², adequate precision, Box-Cox, stationary point and canonical analysis, interactive contour and 3D surface, desirability optimisation with confidence and prediction intervals.
+- **Trust verdict** (green / amber / red) from residual df, model F-test, lack of fit, predicted-vs-adjusted R², adequate precision, normality, constant variance, outliers/influence, VIF, curvature, aliasing and whether the optimum lies inside the tested region, with advice for each failure.
+- Verified against Montgomery's 2^4 filtration example (all 15 effects, Lenth PSE 2.625) and the two-factor CCD example (coefficients and stationary point 80.21 at (0.389, 0.306)).
+- Not included: definitive screening designs (they need conference matrices that pyDOE3 does not provide) and blocking.
+
 ## Run with Docker Compose
 1. In Auth0, create a **Regular Web Application**:
    - Allowed Callback URLs: `http://localhost:3000/auth/callback`

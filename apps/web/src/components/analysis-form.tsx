@@ -8,7 +8,8 @@ import { Button, Label, Select } from "@/components/ui";
 import type { ColumnProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Type = "OUTLIERS" | "COMPARE" | "REGRESSION" | "CORRELATION" | "PCA" | "PLS" | "CLUSTER";
+type Type = "OUTLIERS" | "COMPARE" | "REGRESSION" | "CORRELATION" | "PCA" | "PLS" | "CLUSTER" | "DOE";
+export type PlannedDesign = { id: string; name: string; factors: { name: string; low: number; high: number }[]; responses: string[] };
 type OutlierRun = { id: string; name: string; count: number };
 
 const TABS: { key: Type; label: string; help: string }[] = [
@@ -18,6 +19,7 @@ const TABS: { key: Type; label: string; help: string }[] = [
   { key: "CORRELATION", label: "Correlation", help: "Pearson or Spearman chosen from normality, with confidence intervals and Holm-adjusted p-values." },
   { key: "PCA", label: "PCA", help: "Principal component analysis: checks whether the variables share structure (Bartlett, KMO), picks the number of components, and flags atypical samples (Hotelling's T², Q residuals)." },
   { key: "PLS", label: "PLS / PLS-DA", help: "Predicts numeric responses (PLS) or classes (PLS-DA) from many correlated variables. Components chosen by cross-validation; a permutation test and overfitting checks give a trust verdict. VIP scores rank variable importance." },
+  { key: "DOE", label: "Experiment (DoE)", help: "Analyses a designed experiment: picks main effects, interactions or a quadratic model the design can support, tests for curvature and lack of fit, and gives a green, amber or red verdict on whether to trust the model. Quadratic models also give the best settings." },
   { key: "CLUSTER", label: "Clustering", help: "Tries k-means and Ward hierarchical clustering for 2–10 clusters and picks the best by silhouette width, telling you whether real cluster structure exists." },
 ];
 
@@ -42,13 +44,19 @@ export function Chips({ options, value, onChange, max }: { options: string[]; va
   );
 }
 
-export function AnalysisForm({ projectId, datasetId, columns, outlierRuns }: { projectId: string; datasetId: string; columns: ColumnProfile[]; outlierRuns: OutlierRun[] }) {
+export function AnalysisForm({ projectId, datasetId, columns, outlierRuns, design }: { projectId: string; datasetId: string; columns: ColumnProfile[]; outlierRuns: OutlierRun[]; design?: PlannedDesign | null }) {
   const numeric = columns.filter((c) => c.kind === "numeric").map((c) => c.name);
   const factors = columns.filter((c) => ["categorical", "binary"].includes(c.kind) || (c.kind === "numeric" && c.unique <= 10)).map((c) => c.name);
   const ids = columns.filter((c) => ["identifier", "categorical", "text"].includes(c.kind)).map((c) => c.name);
   const all = columns.filter((c) => c.kind !== "empty").map((c) => c.name);
 
-  const [type, setType] = useState<Type>("COMPARE");
+  // A dataset uploaded from a planned experiment knows its factors and responses and their exact levels.
+  const planned = design ? { f: design.factors.map((f) => f.name).filter((n) => numeric.includes(n)), r: design.responses.filter((n) => numeric.includes(n)) } : null;
+  const [type, setType] = useState<Type>(planned && planned.f.length >= 2 ? "DOE" : "COMPARE");
+  const [doeResponses, setDoeResponses] = useState<string[]>(planned?.r ?? []);
+  const [doeFactors, setDoeFactors] = useState<string[]>(planned?.f ?? []);
+  const [doeModel, setDoeModel] = useState<"auto" | "linear" | "interaction" | "quadratic">("auto");
+  const [doeReduce, setDoeReduce] = useState(false);
   const [cols, setCols] = useState<string[]>([]);
   const [groupBy, setGroupBy] = useState("");
   const [response, setResponse] = useState("");
@@ -78,6 +86,10 @@ export function AnalysisForm({ projectId, datasetId, columns, outlierRuns }: { p
         ? { predictors: cols, responses: [], class_column: classCol || null }
         : { predictors: cols, responses, class_column: null };
       case "CLUSTER": return { columns: cols, method: "auto", compare_with: colorBy || null };
+      case "DOE": {
+        const levels = design ? Object.fromEntries(design.factors.filter((f) => doeFactors.includes(f.name)).map((f) => [f.name, [f.low, f.high]])) : null;
+        return { responses: doeResponses, factors: doeFactors, model: doeModel, reduce: doeReduce ? true : null, levels };
+      }
     }
   }
 
@@ -105,6 +117,32 @@ export function AnalysisForm({ projectId, datasetId, columns, outlierRuns }: { p
       <p className="mt-3 text-sm text-slate-500">{tab.help}</p>
 
       <div className="mt-4 space-y-4">
+        {type === "DOE" && (
+          <>
+            {design && <p className="rounded-[var(--radius-control)] bg-brand-50 px-3 py-2 text-xs text-brand-700">From the planned experiment “{design.name}”: factors and exact levels are filled in.</p>}
+            <div>
+              <Label>Factors (the settings you varied)</Label>
+              <Chips options={numeric.filter((c) => !doeResponses.includes(c))} value={doeFactors} onChange={setDoeFactors} />
+            </div>
+            <div>
+              <Label>Responses (what you measured)</Label>
+              <Chips options={numeric.filter((c) => !doeFactors.includes(c))} value={doeResponses} onChange={setDoeResponses} />
+            </div>
+            <div>
+              <Label htmlFor="doe-model">Model</Label>
+              <Select id="doe-model" value={doeModel} onChange={(e) => setDoeModel(e.target.value as typeof doeModel)}>
+                <option value="auto">Choose automatically from the design</option>
+                <option value="linear">Main effects only</option>
+                <option value="interaction">Main effects and 2-factor interactions</option>
+                <option value="quadratic">Full quadratic (needs a response-surface design)</option>
+              </Select>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="h-4 w-4 accent-brand-600" checked={doeReduce} onChange={(e) => setDoeReduce(e.target.checked)} />
+              Remove terms that are not significant (keeps parent terms)
+            </label>
+          </>
+        )}
         {type === "PLS" && (
           <div>
             <Label>Goal</Label>

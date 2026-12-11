@@ -34,6 +34,7 @@ model User {
   pipelines     Pipeline[]
   pipelineRuns  PipelineRun[]
   templates     PipelineTemplate[]
+  designs       ExperimentDesign[]
 }
 
 model Project {
@@ -46,6 +47,7 @@ model Project {
   datasets    Dataset[]
   runs        AnalysisRun[]
   pipelines   Pipeline[]
+  designs     ExperimentDesign[]
 }
 
 model ProjectMember {
@@ -79,6 +81,8 @@ model Dataset {
   createdBy   User          @relation(fields: [createdById], references: [id])
   runs        AnalysisRun[]
   pipelineRuns PipelineRun[]
+  designId    String?
+  design      ExperimentDesign? @relation(fields: [designId], references: [id], onDelete: SetNull)
 
   @@index([projectId])
 }
@@ -91,6 +95,7 @@ enum AnalysisType {
   PCA
   PLS
   CLUSTER
+  DOE
 }
 
 enum RunStatus {
@@ -198,4 +203,22 @@ model PipelineTemplate {
   owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([ownerId])
+}
+
+// A planned experiment: the generated run table plus how it was chosen.
+model ExperimentDesign {
+  id          String    @id @default(cuid())
+  projectId   String
+  name        String
+  goal        String
+  designKey   String
+  config      Json
+  runs        Json
+  createdById String
+  createdAt   DateTime  @default(now())
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  datasets    Dataset[]
+
+  @@index([projectId])
 }

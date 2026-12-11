@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileSpreadsheet, Plus, Settings, Workflow } from "lucide-react";
+import { FileSpreadsheet, FlaskConical, Plus, Settings, Workflow } from "lucide-react";
 import { UploadDataset } from "@/components/upload-dataset";
 import { Badge, Card, EmptyState } from "@/components/ui";
 import { db } from "@/lib/db";
@@ -17,6 +17,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ projec
     include: {
       datasets: { orderBy: { createdAt: "desc" }, include: { createdBy: { select: { name: true, email: true } } } },
       pipelines: { orderBy: { updatedAt: "desc" }, include: { _count: { select: { runs: true } } } },
+      designs: { orderBy: { createdAt: "desc" }, include: { _count: { select: { datasets: true } } } },
     },
   });
   const canEdit = hasRole(membership.role, "EDITOR");
@@ -65,6 +66,25 @@ export default async function ProjectPage({ params }: { params: Promise<{ projec
           </Card>
         )}
       </div>
+      <div className="mt-10 flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Experiments</h2>
+        {canEdit && <Link href={`/projects/${projectId}/designs/new`} className="flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"><Plus className="h-4 w-4" /> Plan an experiment</Link>}
+      </div>
+      <p className="text-sm text-slate-500">Planned designs with a randomised run sheet. Upload the results to analyse them with the design&apos;s exact levels.</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {project.designs.length === 0 && <p className="text-sm text-slate-400">No experiments planned yet.</p>}
+        {project.designs.map((d) => (
+          <Link key={d.id} href={`/projects/${projectId}/designs/${d.id}`}>
+            <Card className="h-full transition hover:border-brand-500/50">
+              <div className="px-4 py-3">
+                <p className="flex items-center gap-2 font-medium"><FlaskConical className="h-4 w-4 text-brand-600" /> {d.name}</p>
+                <p className="mt-1 text-xs text-slate-500">{(d.runs as { n_runs?: number }).n_runs} runs · {d._count.datasets} result file{d._count.datasets === 1 ? "" : "s"}</p>
+              </div>
+            </Card>
+          </Link>
+        ))}
+      </div>
+
       <div className="mt-8 flex items-center justify-between">
         <h2 className="text-lg font-semibold">Pipelines</h2>
         {canEdit && <Link href={`/projects/${projectId}/pipelines/new`} className="flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"><Plus className="h-4 w-4" /> New pipeline</Link>}
