@@ -19,7 +19,7 @@ async function call<T>(path: string, init: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export type AnalysisKind = "outliers" | "compare" | "regression" | "correlation" | "pca" | "pls" | "cluster";
+export type AnalysisKind = "outliers" | "compare" | "regression" | "correlation" | "pca" | "pls" | "cluster" | "doe";
 
 export function analyzeFile(bytes: Uint8Array, fileName: string, spec: { type: AnalysisKind; params: unknown; exclude_rows: number[] }) {
   const form = new FormData();
@@ -33,3 +33,11 @@ export function profileFile(bytes: Uint8Array, fileName: string) {
   form.append("file", new Blob([bytes as BlobPart]), fileName);
   return call<Profile>("/v1/profile", { method: "POST", body: form });
 }
+
+function postJson<T>(path: string, body: unknown) {
+  return call<T>(path, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+}
+
+export const doeAdvise = (body: unknown) => postJson<Record<string, unknown>>("/v1/doe/advise", body);
+export const doeGenerate = (body: unknown) => postJson<Record<string, unknown>>("/v1/doe/generate", body);
+export const doeOptimize = (body: unknown) => postJson<Record<string, unknown>>("/v1/doe/optimize", body);

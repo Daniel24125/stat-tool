@@ -31,6 +31,10 @@ model User {
   notifications Notification[]
   datasets      Dataset[]
   runs          AnalysisRun[]
+  pipelines     Pipeline[]
+  pipelineRuns  PipelineRun[]
+  templates     PipelineTemplate[]
+  designs       ExperimentDesign[]
 }
 
 model Project {
@@ -42,6 +46,8 @@ model Project {
   members     ProjectMember[]
   datasets    Dataset[]
   runs        AnalysisRun[]
+  pipelines   Pipeline[]
+  designs     ExperimentDesign[]
 }
 
 model ProjectMember {
@@ -74,6 +80,9 @@ model Dataset {
   project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   createdBy   User          @relation(fields: [createdById], references: [id])
   runs        AnalysisRun[]
+  pipelineRuns PipelineRun[]
+  designId    String?
+  design      ExperimentDesign? @relation(fields: [designId], references: [id], onDelete: SetNull)
 
   @@index([projectId])
 }
@@ -86,6 +95,7 @@ enum AnalysisType {
   PCA
   PLS
   CLUSTER
+  DOE
 }
 
 enum RunStatus {
@@ -107,6 +117,8 @@ model AnalysisRun {
   exclusions   Int[]
   exclusionsConfirmed Boolean @default(false)
   sourceRunId  String?
+  pipelineRunId String?
+  stepIndex    Int?
   status       RunStatus    @default(QUEUED)
   results      Json?
   error        String?
@@ -117,8 +129,10 @@ model AnalysisRun {
   project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   dataset      Dataset      @relation(fields: [datasetId], references: [id], onDelete: Cascade)
   createdBy    User         @relation(fields: [createdById], references: [id])
+  pipelineRun  PipelineRun? @relation(fields: [pipelineRunId], references: [id], onDelete: Cascade)
 
   @@index([datasetId, createdAt])
+  @@index([pipelineRunId])
   @@index([projectId])
 }
 
@@ -134,4 +148,77 @@ model Notification {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+}
+
+// A reusable, ordered list of analysis steps. Steps refer to columns by name,
+// so a pipeline can run on any dataset that has those columns.
+model Pipeline {
+  id          String        @id @default(cuid())
+  projectId   String
+  name        String
+  description String?
+  steps       Json
+  createdById String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User          @relation(fields: [createdById], references: [id])
+  runs        PipelineRun[]
+
+  @@index([projectId])
+}
+
+model PipelineRun {
+  id          String        @id @default(cuid())
+  pipelineId  String
+  projectId   String
+  datasetId   String
+  // Snapshot of the steps at run time, so later edits don't change history.
+  steps       Json
+  status      RunStatus     @default(QUEUED)
+  currentStep Int           @default(0)
+  excludedRows Int[]
+  error       String?
+  createdById String
+  createdAt   DateTime      @default(now())
+  finishedAt  DateTime?
+  pipeline    Pipeline      @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  dataset     Dataset       @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  createdBy   User          @relation(fields: [createdById], references: [id])
+  analyses    AnalysisRun[]
+
+  @@index([pipelineId, createdAt])
+  @@index([datasetId])
+}
+
+// A personal, dataset-independent pipeline recipe (steps refer to roles, not columns).
+model PipelineTemplate {
+  id          String   @id @default(cuid())
+  ownerId     String
+  name        String
+  description String?
+  steps       Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+// A planned experiment: the generated run table plus how it was chosen.
+model ExperimentDesign {
+  id          String    @id @default(cuid())
+  projectId   String
+  name        String
+  goal        String
+  designKey   String
+  config      Json
+  runs        Json
+  createdById String
+  createdAt   DateTime  @default(now())
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  datasets    Dataset[]
+
+  @@index([projectId])
 }
