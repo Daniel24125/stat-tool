@@ -16,6 +16,14 @@ export const paramSchemas = {
   PLS: z.object({ predictors: z.array(col).min(2).max(500), responses: z.array(col).max(20).default([]), class_column: col.nullish(), n_components: z.number().int().min(1).max(10).nullish() })
     .refine((p) => (p.class_column ? p.responses.length === 0 : p.responses.length > 0), "Choose numeric responses (PLS) or a class column (PLS-DA), not both."),
   CLUSTER: z.object({ columns: z.array(col).min(1).max(200), method: z.enum(["auto", "kmeans", "ward"]).default("auto"), k: z.number().int().min(2).max(10).nullish(), compare_with: col.nullish() }),
+  DOE: z.object({
+    responses: z.array(col).min(1).max(20),
+    factors: z.array(col).min(2).max(30),
+    model: z.enum(["auto", "linear", "interaction", "quadratic"]).default("auto"),
+    reduce: z.boolean().nullish(),
+    // exact low/high levels from the planned design; without them the levels are inferred from the data
+    levels: z.record(z.string(), z.tuple([z.number(), z.number()])).nullish(),
+  }),
 } satisfies Record<AnalysisType, z.ZodType>;
 
 export function defaultName(type: AnalysisType, p: Record<string, unknown>) {
@@ -27,6 +35,7 @@ export function defaultName(type: AnalysisType, p: Record<string, unknown>) {
     case "PCA": return `PCA of ${(p.columns as string[]).length} variables`;
     case "PLS": return p.class_column ? `PLS-DA: ${p.class_column}` : `PLS: ${(p.responses as string[]).join(", ")}`;
     case "CLUSTER": return `Clustering of ${(p.columns as string[]).length} variables`;
+    case "DOE": return `DoE: ${(p.responses as string[]).join(", ")} vs ${(p.factors as string[]).length} factors`;
   }
 }
 

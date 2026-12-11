@@ -8,7 +8,7 @@ import { uploadDataset } from "@/app/actions";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
-export function UploadDataset({ projectId }: { projectId: string }) {
+export function UploadDataset({ projectId, designId, label }: { projectId: string; designId?: string; label?: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [drag, setDrag] = useState(false);
   const [pending, start] = useTransition();
@@ -19,6 +19,7 @@ export function UploadDataset({ projectId }: { projectId: string }) {
     if (!file) return;
     const fd = new FormData();
     fd.append("file", file);
+    if (designId) fd.append("designId", designId);
     start(async () => {
       const res = await uploadDataset(projectId, fd);
       if (res.ok) {
@@ -41,7 +42,7 @@ export function UploadDataset({ projectId }: { projectId: string }) {
     >
       <Upload className="h-6 w-6 text-slate-400" />
       <div className="text-sm text-slate-600">
-        {file ? <span className="font-medium text-slate-900">{file.name}</span> : "Drop a CSV, TSV or XLSX file here (max 50 MB)"}
+        {file ? <span className="font-medium text-slate-900">{file.name}</span> : (label ?? "Drop a CSV, TSV or XLSX file here (max 50 MB)")}
       </div>
       <input ref={input} type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       <div className="flex gap-2">

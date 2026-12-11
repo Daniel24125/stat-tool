@@ -123,7 +123,12 @@ export async function uploadDataset(projectId: string, formData: FormData): Prom
   const bad = checkFile(file);
   if (bad) return { ok: false, error: bad };
 
+  const designId = (formData.get("designId") as string | null) || null;
+  if (designId && !(await db.experimentDesign.findFirst({ where: { id: designId, projectId }, select: { id: true } }))) {
+    return { ok: false, error: "That experiment design is not in this project." };
+  }
   const r = await createDatasetFromFile(projectId, user.id, file as File, (formData.get("name") as string | null) ?? undefined);
+  if (designId) await db.dataset.update({ where: { id: r.dataset.id }, data: { designId } });
   const href = `/projects/${projectId}/datasets/${r.dataset.id}`;
   revalidatePath(`/projects/${projectId}`);
   if (!r.ok) {

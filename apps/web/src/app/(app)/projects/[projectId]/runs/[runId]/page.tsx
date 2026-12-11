@@ -7,6 +7,7 @@ import { CorrelationResult, type CorrelationResults } from "@/components/results
 import { OutlierResult, type OutlierResults } from "@/components/results/outlier-result";
 import { RegressionResult, type RegressionResults } from "@/components/results/regression-result";
 import { ClusterResult, type ClusterResults } from "@/components/results/cluster-result";
+import { DoeResult, type DoeResults } from "@/components/results/doe-result";
 import { PcaResult, type PcaResults } from "@/components/results/pca-result";
 import { PlsResult, type PlsResults } from "@/components/results/pls-result";
 import { RunStatusBadge, typeLabel } from "@/components/run-meta";
@@ -53,6 +54,7 @@ export default async function RunPage({ params }: { params: Promise<{ projectId:
       {run.status === "DONE" && run.type === "COMPARE" && <CompareResult r={results as CompareResults} />}
       {run.status === "DONE" && run.type === "REGRESSION" && <RegressionResult r={results as RegressionResults} />}
       {run.status === "DONE" && run.type === "CORRELATION" && <CorrelationResult r={results as CorrelationResults} />}
+      {run.status === "DONE" && run.type === "DOE" && <DoeResult r={results as DoeResults} projectId={projectId} runId={run.id} canOptimize />}
       {run.status === "DONE" && run.type === "PCA" && <PcaResult r={results as PcaResults} />}
       {run.status === "DONE" && run.type === "PLS" && <PlsResult r={results as PlsResults} />}
       {run.status === "DONE" && run.type === "CLUSTER" && <ClusterResult r={results as ClusterResults} />}

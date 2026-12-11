@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader, CardTitle, Badge } from "@/components/ui";
 import { db } from "@/lib/db";
 import { hasRole, requireProjectRole } from "@/lib/permissions";
 import { currentUser } from "@/lib/session";
+import type { DesignConfig, GeneratedDesign } from "@/lib/doe-types";
 import type { Profile } from "@/lib/types";
 
 export default async function DatasetPage({ params }: { params: Promise<{ projectId: string; datasetId: string }> }) {
@@ -18,7 +19,7 @@ export default async function DatasetPage({ params }: { params: Promise<{ projec
   const membership = await requireProjectRole(projectId, user.id);
   const dataset = await db.dataset.findFirst({
     where: { id: datasetId, projectId },
-    include: { project: true, runs: { orderBy: { createdAt: "desc" }, include: { createdBy: { select: { name: true, email: true } } } } },
+    include: { project: true, design: { select: { id: true, name: true, config: true, runs: true } }, runs: { orderBy: { createdAt: "desc" }, include: { createdBy: { select: { name: true, email: true } } } } },
   });
   if (!dataset) notFound();
   const canEdit = hasRole(membership.role, "EDITOR");
@@ -26,6 +27,13 @@ export default async function DatasetPage({ params }: { params: Promise<{ projec
   const outlierRuns = dataset.runs
     .filter((r) => r.type === "OUTLIERS" && r.exclusionsConfirmed)
     .map((r) => ({ id: r.id, name: r.name, count: r.exclusions.length }));
+  const planned = dataset.design
+    ? {
+        id: dataset.design.id, name: dataset.design.name,
+        factors: (dataset.design.runs as unknown as GeneratedDesign).factors.map((f) => ({ name: f.name, low: f.low, high: f.high })),
+        responses: (dataset.design.config as unknown as DesignConfig).responses,
+      }
+    : null;
   const pending = dataset.runs.some((r) => r.status === "QUEUED" || r.status === "RUNNING");
 
   return (
@@ -52,7 +60,7 @@ export default async function DatasetPage({ params }: { params: Promise<{ projec
           {canEdit ? (
             <Card>
               <CardHeader><CardTitle>New analysis</CardTitle></CardHeader>
-              <CardBody><AnalysisForm projectId={projectId} datasetId={datasetId} columns={profile.columns} outlierRuns={outlierRuns} /></CardBody>
+              <CardBody><AnalysisForm projectId={projectId} datasetId={datasetId} columns={profile.columns} outlierRuns={outlierRuns} design={planned} /></CardBody>
             </Card>
           ) : (
             <Card><CardBody className="text-sm text-slate-600">You have view access to this project. Ask an owner to make you an editor to run analyses.</CardBody></Card>
