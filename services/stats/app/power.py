@@ -112,9 +112,18 @@ def regression(n_predictors: int, n: float | None, power: float | None, effect: 
     if solve == "power":
         power = _f_power(effect, n, u, alpha)
     elif solve == "n":
-        n = next((m for m in range(u + 3, 200001) if _f_power(effect, m, u, alpha) >= power), None)
-        if n is None:
+        if effect <= 0:
+            raise AnalysisError("The effect size must be positive.")
+        lo, hi = u + 3, 200_000
+        if _f_power(effect, hi, u, alpha) < power:
             raise AnalysisError("The required sample size exceeds 200,000; the effect is too small to detect.")
+        while lo < hi:  # power rises with n, so bisect (about 18 evaluations)
+            mid = (lo + hi) // 2
+            if _f_power(effect, mid, u, alpha) >= power:
+                hi = mid
+            else:
+                lo = mid + 1
+        n = lo
         power = _f_power(effect, n, u, alpha)
     else:
         if _f_power(1e-9, n, u, alpha) >= power:
